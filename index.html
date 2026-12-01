@@ -3,85 +3,271 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Search</title>
+
   <style>
-    body, iframe {
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
       margin: 0;
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+    }
+
+    body, iframe {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       border: 0;
     }
+
+    #login {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #111;
+      z-index: 10000;
+    }
+
+    .login-box {
+      width: 90%;
+      max-width: 350px;
+      padding: 30px;
+      border-radius: 14px;
+      background: #202020;
+      text-align: center;
+    }
+
+    .login-box h2 {
+      margin-top: 0;
+    }
+
+    #password {
+      width: 100%;
+      padding: 13px;
+      margin: 15px 0 10px;
+      border: 1px solid #444;
+      border-radius: 7px;
+      background: #111;
+      color: white;
+      font-size: 16px;
+      outline: none;
+    }
+
+    #submit {
+      width: 100%;
+      padding: 13px;
+      border: 0;
+      border-radius: 7px;
+      background: #5865f2;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #submit:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    #error {
+      color: #ff6565;
+      font-size: 14px;
+      min-height: 18px;
+    }
+
+    #s {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 5;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
   </style>
+
   <script src="https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.all.js"></script>
 </head>
+
 <body>
-  <p id="s">Loading...</p>
+
+  <!-- Password screen -->
+  <div id="login">
+    <div class="login-box">
+      <h2>Password Required</h2>
+      <p>Enter the password to continue.</p>
+
+      <form id="loginForm">
+        <input
+          id="password"
+          type="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+          required
+        >
+
+        <button id="submit" type="submit">
+          Continue
+        </button>
+      </form>
+
+      <p id="error"></p>
+    </div>
+  </div>
+
+  <p id="s" hidden>Loading...</p>
 
   <script type="module">
-    import * as BareMux from "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
+    import * as BareMux from
+      "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
 
-    (async () => {
-      const sw = navigator.serviceWorker;
-      const basePath = new URL(".", location.href).pathname;
-      const sjBase = "https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.";
-      const wispUrl = "wss://fern.best/wisp/";
+    const AUTH_URL =
+      "https://scramjet-auth.rob0li052.workers.dev/";
 
-      const { ScramjetController } = $scramjetLoadController();
+    const login = document.getElementById("login");
+    const form = document.getElementById("loginForm");
+    const passwordInput = document.getElementById("password");
+    const submit = document.getElementById("submit");
+    const error = document.getElementById("error");
+    const status = document.getElementById("s");
 
-      const connection = new BareMux.BareMuxConnection(
-        basePath + "baremux/worker.js"
-      );
+    let started = false;
 
-      await connection.setTransport(
-        "https://cdn.jsdelivr.net/npm/@mercuryworkshop/libcurl-transport@1.5.2/dist/index.mjs",
-        [{ wisp: wispUrl }]
-      );
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
 
-      const scramjet = new ScramjetController({
-        prefix: basePath + "scramjet/",
-        files: {
-          wasm: sjBase + "wasm.wasm",
-          all: sjBase + "all.js",
-          sync: sjBase + "sync.js"
-        }
-      });
+      if (!passwordInput.value) return;
 
-      await scramjet.init();
+      submit.disabled = true;
+      submit.textContent = "Checking...";
+      error.textContent = "";
 
-      const reg = await sw.register(
-        basePath + "sw.js",
-        { scope: basePath }
-      );
-
-      await reg.update();
-      await sw.ready;
-
-      if (!sw.controller) {
-        await new Promise((resolve) => {
-          sw.addEventListener("controllerchange", resolve, {
-            once: true
-          });
-
-          setTimeout(resolve, 5000);
+      try {
+        const response = await fetch(AUTH_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            password: passwordInput.value
+          })
         });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+          throw new Error("Incorrect password.");
+        }
+
+        sessionStorage.setItem("scramjet-authenticated", "true");
+
+        login.hidden = true;
+        await startScramjet();
+
+      } catch (err) {
+        error.textContent =
+          err.message === "Incorrect password."
+            ? err.message
+            : "Unable to verify password. Try again.";
+
+        submit.disabled = false;
+        submit.textContent = "Continue";
+        passwordInput.value = "";
+        passwordInput.focus();
       }
-
-      const frame = scramjet.createFrame();
-
-      document.body.appendChild(frame.frame);
-      frame.go("https://duckduckgo.com");
-
-      document.getElementById("s").remove();
-
-    })().catch((err) => {
-      console.error("Scramjet initialization failed:", err);
-
-      document.getElementById("s").textContent =
-        "Initialization failed: " +
-        (err && err.message ? err.message : String(err));
     });
+
+    async function startScramjet() {
+      if (started) return;
+      started = true;
+
+      status.hidden = false;
+      status.textContent = "Loading...";
+
+      try {
+        const sw = navigator.serviceWorker;
+        const basePath = new URL(".", location.href).pathname;
+
+        const sjBase =
+          "https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.";
+
+        const wispUrl = "wss://fern.best/wisp/";
+
+        const { ScramjetController } = $scramjetLoadController();
+
+        const connection = new BareMux.BareMuxConnection(
+          basePath + "baremux/worker.js"
+        );
+
+        await connection.setTransport(
+          "https://cdn.jsdelivr.net/npm/@mercuryworkshop/libcurl-transport@1.5.2/dist/index.mjs",
+          [{ wisp: wispUrl }]
+        );
+
+        const scramjet = new ScramjetController({
+          prefix: basePath + "scramjet/",
+          files: {
+            wasm: sjBase + "wasm.wasm",
+            all: sjBase + "all.js",
+            sync: sjBase + "sync.js"
+          }
+        });
+
+        await scramjet.init();
+
+        const reg = await sw.register(
+          basePath + "sw.js",
+          { scope: basePath }
+        );
+
+        await reg.update();
+        await sw.ready;
+
+        if (!sw.controller) {
+          await new Promise((resolve) => {
+            sw.addEventListener("controllerchange", resolve, {
+              once: true
+            });
+
+            setTimeout(resolve, 5000);
+          });
+        }
+
+        const frame = scramjet.createFrame();
+
+        document.body.appendChild(frame.frame);
+        frame.go("https://duckduckgo.com");
+
+        status.remove();
+
+      } catch (err) {
+        console.error("Scramjet initialization failed:", err);
+
+        status.textContent =
+          "Initialization failed: " +
+          (err?.message || String(err));
+
+        started = false;
+      }
+    }
+
+    // Restore login state for this browser tab.
+    if (
+      sessionStorage.getItem("scramjet-authenticated") === "true"
+    ) {
+      login.hidden = true;
+      startScramjet();
+    }
   </script>
+
 </body>
 </html>
