@@ -1,10 +1,53 @@
 
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Search</title><style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#111;color:white}body,iframe{position:fixed;inset:0;width:100%;height:100%;border:0}#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#111;z-index:10000}.login-box{width:90%;max-width:350px;padding:30px;border-radius:14px;background:#202020;text-align:center}.login-box h2{margin-top:0}#password{width:100%;padding:13px;margin:15px 0 10px;border:1px solid #444;border-radius:7px;background:#111;color:white;font-size:16px;outline:none}#submit{width:100%;padding:13px;border:0;border-radius:7px;background:#5865f2;color:white;font-size:16px;cursor:pointer}#submit:disabled{opacity:.6;cursor:wait}#error{color:#ff6565;font-size:14px;min-height:18px}#s{position:fixed;top:10px;left:10px;z-index:5}[hidden]{display:none!important}
-</style><script src="https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.all.js"></script></head><body><div id="login"><div class="login-box"><h2>Password Required</h2><p>Enter the password to continue.</p><form id="loginForm"><input id="password" type="password" placeholder="Enter password" autocomplete="current-password" required><button id="submit" type="submit">Continue</button></form><p id="error"></p></div></div><p id="s" hidden>Loading...</p><script type="module">
-import*as BareMux from"https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
-const AUTH_URL="https://scramjet-auth.16180.workers.dev/",login=document.getElementById("login"),form=document.getElementById("loginForm"),passwordInput=document.getElementById("password"),submit=document.getElementById("submit"),error=document.getElementById("error"),status=document.getElementById("s");let started=false;
-form.addEventListener("submit",async event=>{event.preventDefault();if(!passwordInput.value)return;submit.disabled=true;submit.textContent="Checking...";error.textContent="";try{const response=await fetch(AUTH_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:passwordInput.value})}),result=await response.json();if(!response.ok||result.success!==true)throw Error("Incorrect password.");sessionStorage.setItem("scramjet-authenticated","true");login.hidden=true;await startScramjet()}catch(err){error.textContent=err.message==="Incorrect password."?err.message:"Unable to verify password. Try again.";submit.disabled=false;submit.textContent="Continue";passwordInput.value="";passwordInput.focus()}});
-async function startScramjet(){if(started)return;started=true;status.hidden=false;status.textContent="Loading...";try{const sw=navigator.serviceWorker,basePath=new URL(".",location.href).pathname,sjBase="https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.",wispUrl="wss://scramjet-auth.16180.workers.dev/wisp";const{ScramjetController}=$scramjetLoadController(),connection=new BareMux.BareMuxConnection(basePath+"baremux/worker.js");await connection.setTransport("https://cdn.jsdelivr.net/npm/@mercuryworkshop/libcurl-transport@1.5.2/dist/index.mjs",[{wisp:wispUrl}]);const scramjet=new ScramjetController({prefix:basePath+"scramjet/",files:{wasm:sjBase+"wasm.wasm",all:sjBase+"all.js",sync:sjBase+"sync.js"}});await scramjet.init();const reg=await sw.register(basePath+"sw.js",{scope:basePath});await reg.update();await sw.ready;if(!sw.controller)await new Promise(resolve=>{sw.addEventListener("controllerchange",resolve,{once:true});setTimeout(resolve,5000)});const frame=scramjet.createFrame();document.body.appendChild(frame.frame);frame.go("https://duckduckgo.com");status.remove()}catch(err){console.error("Scramjet initialization failed:",err);status.textContent="Initialization failed: "+(err?.message||String(err));started=false}}
-if(sessionStorage.getItem("scramjet-authenticated")==="true"){login.hidden=true;startScramjet()}
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Search</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:white;font-family:Arial;display:grid;place-items:center;min-height:100vh}
+main{background:#202020;padding:30px;border-radius:14px;width:90%;max-width:350px;text-align:center}
+input,button{width:100%;padding:13px;border-radius:7px;font-size:16px}
+input{background:#111;color:white;border:1px solid #444;margin:12px 0}
+button{background:#5865f2;color:white;border:0;cursor:pointer}
+#error{color:#ff6565;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h2>Password Required</h2>
+<p>Enter the password to continue.</p>
+<form id="f">
+<input id="p" type="password" placeholder="Enter password" required>
+<button id="b">Continue</button>
+</form>
+<p id="error"></p>
+</main>
+<script>
+const API="https://scramjet-auth.16180.workers.dev/page";
+f.addEventListener("submit",async e=>{
+e.preventDefault();
+b.disabled=true;b.textContent="Checking...";
+error.textContent="";
+try{
+const r=await fetch(API,{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({password:p.value})
+});
+if(!r.ok)throw Error("Incorrect password.");
+const html=await r.text();
+document.open();
+document.write(html);
+document.close();
+}catch(e){
+error.textContent=e.message==="Incorrect password."?e.message:"Unable to connect. Try again.";
+b.disabled=false;b.textContent="Continue";
+p.value="";p.focus();
+}
+});
+</script>
+</body>
+</html>
