@@ -1,53 +1,28 @@
 
 <!doctype html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Search</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#111;color:white;font-family:Arial;display:grid;place-items:center;min-height:100vh}
-main{background:#202020;padding:30px;border-radius:14px;width:90%;max-width:350px;text-align:center}
-input,button{width:100%;padding:13px;border-radius:7px;font-size:16px}
-input{background:#111;color:white;border:1px solid #444;margin:12px 0}
-button{background:#5865f2;color:white;border:0;cursor:pointer}
-#error{color:#ff6565;font-size:14px}
+body{margin:0;background:#111;color:white;font:16px Arial;display:grid;place-items:center;height:100vh}
 </style>
 </head>
 <body>
-<main>
-<h2>Password Required</h2>
-<p>Enter the password to continue.</p>
-<form id="f">
-<input id="p" type="password" placeholder="Enter password" required>
-<button id="b">Continue</button>
-</form>
-<p id="error"></p>
-</main>
+<p id="status">Loading...</p>
 <script>
-const API="https://scramjet-auth.16180.workers.dev/page";
-f.addEventListener("submit",async e=>{
-e.preventDefault();
-b.disabled=true;b.textContent="Checking...";
-error.textContent="";
+(async()=>{
 try{
-const r=await fetch(API,{
-method:"POST",
-headers:{"Content-Type":"application/json"},
-body:JSON.stringify({password:p.value})
-});
-if(!r.ok)throw Error("Incorrect password.");
-const html=await r.text();
+const r=await fetch("https://scramjet-auth.16180.workers.dev/page");
+if(!r.ok)throw Error("Failed to load");
 document.open();
-document.write(html);
+document.write(await r.text());
 document.close();
 }catch(e){
-error.textContent=e.message==="Incorrect password."?e.message:"Unable to connect. Try again.";
-b.disabled=false;b.textContent="Continue";
-p.value="";p.focus();
+document.getElementById("status").textContent="Unable to load: "+e.message;
 }
-});
+})();
 </script>
 </body>
 </html>
