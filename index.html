@@ -1,0 +1,87 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Search</title>
+  <style>
+    body, iframe {
+      margin: 0;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.all.js"></script>
+</head>
+<body>
+  <p id="s">Loading...</p>
+
+  <script type="module">
+    import * as BareMux from "https://cdn.jsdelivr.net/npm/@mercuryworkshop/bare-mux@2.1.7/dist/index.mjs";
+
+    (async () => {
+      const sw = navigator.serviceWorker;
+      const basePath = new URL(".", location.href).pathname;
+      const sjBase = "https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.";
+      const wispUrl = "wss://fern.best/wisp/";
+
+      const { ScramjetController } = $scramjetLoadController();
+
+      const connection = new BareMux.BareMuxConnection(
+        basePath + "baremux/worker.js"
+      );
+
+      await connection.setTransport(
+        "https://cdn.jsdelivr.net/npm/@mercuryworkshop/libcurl-transport@1.5.2/dist/index.mjs",
+        [{ wisp: wispUrl }]
+      );
+
+      const scramjet = new ScramjetController({
+        prefix: basePath + "scramjet/",
+        files: {
+          wasm: sjBase + "wasm.wasm",
+          all: sjBase + "all.js",
+          sync: sjBase + "sync.js"
+        }
+      });
+
+      await scramjet.init();
+
+      const reg = await sw.register(
+        basePath + "sw.js",
+        { scope: basePath }
+      );
+
+      await reg.update();
+      await sw.ready;
+
+      if (!sw.controller) {
+        await new Promise((resolve) => {
+          sw.addEventListener("controllerchange", resolve, {
+            once: true
+          });
+
+          setTimeout(resolve, 5000);
+        });
+      }
+
+      const frame = scramjet.createFrame();
+
+      document.body.appendChild(frame.frame);
+      frame.go("https://duckduckgo.com");
+
+      document.getElementById("s").remove();
+
+    })().catch((err) => {
+      console.error("Scramjet initialization failed:", err);
+
+      document.getElementById("s").textContent =
+        "Initialization failed: " +
+        (err && err.message ? err.message : String(err));
+    });
+  </script>
+</body>
+</html>
