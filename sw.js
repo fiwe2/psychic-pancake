@@ -1,7 +1,7 @@
 
 const basePath = new URL(".", self.location.href).pathname;
 const sjBase = "https://cdn.jsdelivr.net/gh/Destroyed12121/Staticsj@main/JS/scramjet.";
-const wispUrl = "wss://scramjet-auth.16180.workers.dev/wisp/";
+const wispUrl = "wss://fern.best/wisp/";
 
 self.$scramjet = {
   files: {
